@@ -1,0 +1,13 @@
+.direnv/
+result
+result-*
+
+.generate.*
+*.agekey
+*.pem
+*.p12
+*.pfx
+id_ed25519
+id_mldsa44_ed25519
+.env
+.env.local
