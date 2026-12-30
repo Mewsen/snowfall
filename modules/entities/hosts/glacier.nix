@@ -6,7 +6,6 @@
     includes = with den.aspects; [
       disk.disko
       services.backup
-      services.glacier-commands
       services.git
       services.k3s
       services.pangolin
