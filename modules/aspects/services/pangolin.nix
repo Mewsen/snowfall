@@ -46,8 +46,6 @@
                 disable-icmp = true;
               };
             };
-
-            openssh.openFirewall = false;
           };
 
           networking = {
