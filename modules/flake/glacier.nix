@@ -1,3 +1,4 @@
+{ self, ... }:
 {
   perSystem = { pkgs, ... }: {
     packages = {
@@ -5,6 +6,39 @@
         name = "check-leaks";
         runtimeInputs = [ pkgs.gitleaks ];
         text = "exec gitleaks dir --redact --no-banner .";
+      };
+      glacier-download = pkgs.writeShellApplication {
+        name = "glacier-download";
+        runtimeInputs = with pkgs; [
+          jq
+          openssh
+          restic
+          sops
+        ];
+        text = with self.nixosConfigurations.glacier.config; ''
+          [[ $# == 1 && ! -e $1 ]] || { echo "Usage: nix run .#glacier-download -- NEW_DIRECTORY" >&2; exit 1; }
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf -- "$tmp"' EXIT
+
+          secrets=$(sops decrypt --output-type json secrets.yaml)
+          jq -er .storagebox_key <<<"$secrets" > "$tmp/key"
+          jq -er .restic_password <<<"$secrets" > "$tmp/password"
+
+          cat > "$tmp/ssh_config" <<EOF
+          UserKnownHostsFile "$tmp/known_hosts"
+          GlobalKnownHostsFile /dev/null
+          BatchMode yes
+          ${builtins.replaceStrings [ sops.secrets.storagebox_key.path ] [ ''"$tmp/key"'' ]
+            programs.ssh.extraConfig
+          }
+          EOF
+          echo '${builtins.head programs.ssh.knownHosts.storagebox.hostNames} ${programs.ssh.knownHosts.storagebox.publicKey}' > "$tmp/known_hosts"
+
+          mkdir -- "$1"
+          restic -r ${services.restic.backups.snowfall.repository} -p "$tmp/password" \
+            -o "sftp.args=-F '$tmp/ssh_config'" restore latest --target="$1" --verify
+        '';
       };
       glacier-enroll = pkgs.writeShellApplication {
         name = "glacier-enroll";
