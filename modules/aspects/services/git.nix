@@ -63,6 +63,9 @@
             StateDirectoryQuota = "15G";
           };
         };
+
+        snowfall.backup.paths = [ "/var/lib/git/shared" ];
+
       };
   };
 }

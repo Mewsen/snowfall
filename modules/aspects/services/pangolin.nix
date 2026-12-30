@@ -66,6 +66,7 @@
         };
 
         config = {
+          snowfall.backup.paths = [ "/var/lib/pangolin-backup" ];
           assertions = [
             {
               assertion = config.security.acme.acceptTerms;

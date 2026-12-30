@@ -76,5 +76,8 @@
           extraStopCommands = remove;
         };
       };
+
+      snowfall.backup.paths = [ "/var/lib/rancher/k3s/storage" ];
+
     };
 }

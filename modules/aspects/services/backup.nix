@@ -11,7 +11,14 @@
         cfg = config.snowfall.backup;
       in
       {
-        options.snowfall.backup.enable = lib.mkEnableOption "daily encrypted Restic backups";
+        options.snowfall.backup = {
+          enable = lib.mkEnableOption "daily encrypted Restic backups";
+
+          paths = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+          };
+        };
 
         config = lib.mkIf cfg.enable {
           environment.systemPackages = [ pkgs.rclone ];
@@ -30,10 +37,7 @@
           };
 
           services.restic.backups.snowfall = {
-            paths = [
-              "/home"
-              "/var/lib"
-            ];
+            inherit (cfg) paths;
             passwordFile = config.sops.secrets.restic_password.path;
             rcloneConfigFile = pkgs.writeText "rclone.conf" ''
               [storagebox]
@@ -57,23 +61,6 @@
               "--keep-tag final"
             ];
             runCheck = true;
-            exclude = [
-              "/home/*/.cache"
-              "/var/lib/pangolin/config/db"
-              "/var/lib/rancher/k3s/agent"
-              "/var/lib/rancher/k3s/data"
-              "/var/lib/rancher/k3s/server"
-              "/var/lib/secrets"
-              "/var/lib/sops-nix"
-              "/var/cache/restic-backups-snowfall"
-              # Left behind by removed services until someone deletes them.
-              "/var/lib/docker"
-              "/var/lib/gitlab/state"
-              "/var/lib/grafana"
-              "/var/lib/loki"
-              "/var/lib/postgresql"
-              "/var/lib/prometheus2"
-            ];
             timerConfig = {
               OnCalendar = "*-*-* 01:30:00 UTC";
               Persistent = true;
