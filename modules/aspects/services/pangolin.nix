@@ -90,11 +90,6 @@
             requires = [ "pangolin-backup.service" ];
             after = [ "pangolin-backup.service" ];
           };
-          tmpfiles.settings.pangolin-backup."/var/lib/pangolin-backup".d = {
-            user = "pangolin";
-            group = "fossorial";
-            mode = "0700";
-          };
           paths.pangolin-certificates = {
             wantedBy = [ "multi-user.target" ];
             pathConfig.PathChanged = "${config.services.pangolin.dataDir}/config/letsencrypt/acme.json";
@@ -149,6 +144,8 @@
               serviceConfig = {
                 Type = "oneshot";
                 User = "pangolin";
+                StateDirectory = "pangolin-backup";
+                StateDirectoryMode = "0700";
                 Group = "fossorial";
                 Slice = "system-pangolin.slice";
               };
