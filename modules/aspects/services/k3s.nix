@@ -8,6 +8,8 @@
         ...
       }:
       let
+        k3sDataDir = "/var/lib/rancher/k3s";
+
         podCIDR = "10.42.0.0/16";
         serviceCIDR = "10.43.0.0/16";
         # Contains hetzner metadata endpoint
@@ -44,6 +46,7 @@
               "traefik"
             ];
             extraFlags = [
+              "--data-dir=${k3sDataDir}"
               "--cluster-cidr=${podCIDR}"
               "--service-cidr=${serviceCIDR}"
               "--kube-apiserver-arg=admission-control-config-file=${admission}"
@@ -61,7 +64,7 @@
           };
 
           systemd.services.k3s.serviceConfig = {
-            StateDirectory = "rancher/k3s/storage";
+            StateDirectory = "${lib.removePrefix "/var/lib/" k3sDataDir}/storage";
             StateDirectoryMode = "0700";
             StateDirectoryQuota = "5G";
           };
@@ -96,7 +99,7 @@
         }
 
         (lib.mkIf (host.hasAspect den.aspects.services.backup) {
-          services.restic.backups.snowfall.paths = [ "/var/lib/rancher/k3s/storage" ];
+          services.restic.backups.snowfall.paths = [ "${k3sDataDir}/storage" ];
         })
       ];
   };
