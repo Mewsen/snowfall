@@ -13,146 +13,152 @@
         pkgs,
         ...
       }:
-      {
-        services.restic.backups.snowfall = lib.mkIf (host.hasAspect den.aspects.services.backup) {
-          paths = [ "/var/lib/pangolin-backup" ];
-        };
-
-        services = {
-          pangolin = {
-            enable = true;
-            package = pkgs.fosrl-pangolin.override { edition = "enterprise"; };
-            environmentFile = config.sops.templates."pangolin.env".path;
-            openFirewall = true;
-            settings = {
-              acme.acme_json_path = "/run/pangolin-certificates/acme.json";
-              app.log_failed_attempts = true;
-              flags.disable_user_create_org = true;
+      lib.mkMerge [
+        {
+          services = {
+            pangolin = {
+              enable = true;
+              package = pkgs.fosrl-pangolin.override { edition = "enterprise"; };
+              environmentFile = config.sops.templates."pangolin.env".path;
+              openFirewall = true;
+              settings = {
+                acme.acme_json_path = "/run/pangolin-certificates/acme.json";
+                app.log_failed_attempts = true;
+                flags.disable_user_create_org = true;
+              };
             };
+
+            newt = {
+              enable = true;
+              settings = {
+                disable-ssh = true;
+                endpoint = "https://${config.services.pangolin.dashboardDomain}";
+              };
+              environmentFile = config.sops.templates."newt.env".path;
+              blueprint.private-resources.ssh = {
+                name = "ssh";
+                mode = "host";
+                destination = "10.77.0.1";
+                alias = "glacier.${config.services.pangolin.baseDomain}";
+                roles = [ "Member" ];
+                tcp-ports = "22";
+                udp-ports = "";
+                disable-icmp = true;
+              };
+            };
+
+            openssh.openFirewall = false;
           };
 
-          newt = {
-            enable = true;
-            settings = {
-              disable-ssh = true;
-              endpoint = "https://${config.services.pangolin.dashboardDomain}";
-            };
-            environmentFile = config.sops.templates."newt.env".path;
-            blueprint.private-resources.ssh = {
-              name = "ssh";
-              mode = "host";
-              destination = "10.77.0.1";
-              alias = "glacier.${config.services.pangolin.baseDomain}";
-              roles = [ "Member" ];
-              tcp-ports = "22";
-              udp-ports = "";
-              disable-icmp = true;
-            };
-          };
-
-          openssh.openFirewall = false;
-        };
-
-        networking = {
-          dhcpcd.denyInterfaces = [ "wg0" ];
-          interfaces.lo.ipv4.addresses = [
-            {
-              address = "10.77.0.1";
-              prefixLength = 32;
-            }
-          ];
-        };
-
-        # Pin Badger for better reproducibility, else pangolin would download traefik at startup.
-        services.traefik.staticConfigOptions = {
-          experimental = lib.mkForce {
-            localPlugins.badger.moduleName = "github.com/fosrl/badger";
-          };
-        };
-        systemd.services.traefik = {
-          stopIfChanged = false;
-          serviceConfig = {
-            Slice = "system-pangolin.slice";
-            WorkingDirectory = lib.mkForce (
-              pkgs.linkFarm "traefik-plugins" {
-                "plugins-local/src/github.com/fosrl/badger" = pkgs.fetchFromGitHub {
-                  owner = "fosrl";
-                  repo = "badger";
-                  tag = "v1.8.0";
-                  hash = "sha256-EOTti6Ais9RUnBVK35cysHPONR30oVR6fd3rDlYW1GI=";
-                };
+          networking = {
+            dhcpcd.denyInterfaces = [ "wg0" ];
+            interfaces.lo.ipv4.addresses = [
+              {
+                address = "10.77.0.1";
+                prefixLength = 32;
               }
-            );
+            ];
           };
-        };
 
-        systemd = {
-          services.restic-backups-snowfall = lib.mkIf (host.hasAspect den.aspects.services.backup) {
+          # Pin Badger for better reproducibility, else pangolin would download traefik at startup.
+          services.traefik.staticConfigOptions = {
+            experimental = lib.mkForce {
+              localPlugins.badger.moduleName = "github.com/fosrl/badger";
+            };
+          };
+          systemd.services.traefik = {
+            stopIfChanged = false;
+            serviceConfig = {
+              Slice = "system-pangolin.slice";
+              WorkingDirectory = lib.mkForce (
+                pkgs.linkFarm "traefik-plugins" {
+                  "plugins-local/src/github.com/fosrl/badger" = pkgs.fetchFromGitHub {
+                    owner = "fosrl";
+                    repo = "badger";
+                    tag = "v1.8.0";
+                    hash = "sha256-EOTti6Ais9RUnBVK35cysHPONR30oVR6fd3rDlYW1GI=";
+                  };
+                }
+              );
+            };
+          };
+
+          systemd = {
+            paths.pangolin-certificates = {
+              wantedBy = [ "multi-user.target" ];
+              pathConfig.PathChanged = "${config.services.pangolin.dataDir}/config/letsencrypt/acme.json";
+            };
+            services = {
+              pangolin-certificates = {
+                wantedBy = [ "multi-user.target" ];
+                unitConfig.ConditionPathExists = "${config.services.pangolin.dataDir}/config/letsencrypt/acme.json";
+                script = "install -m 640 ${config.services.pangolin.dataDir}/config/letsencrypt/acme.json /run/pangolin-certificates/acme.json";
+                serviceConfig = {
+                  Type = "oneshot";
+                  User = "traefik";
+                  Group = "fossorial";
+                  RuntimeDirectory = "pangolin-certificates";
+                  RuntimeDirectoryMode = "0750";
+                  RuntimeDirectoryPreserve = true;
+                  Slice = "system-pangolin.slice";
+                };
+              };
+              gerbil = {
+                after = [ "dhcpcd.service" ];
+                serviceConfig = {
+                  ExecStartPre = "-+${lib.getExe' pkgs.iproute2 "ip"} link delete wg0";
+                  Slice = "system-pangolin.slice";
+                };
+              };
+              newt = {
+                # Pangolin issues these credentials when the first site is created.
+                unitConfig.ConditionFileNotEmpty = [
+                  config.sops.secrets.newt_id.path
+                  config.sops.secrets.newt_secret.path
+                ];
+                stopIfChanged = false;
+                serviceConfig.Slice = "system-pangolin.slice";
+              };
+              pangolin.serviceConfig = {
+                Slice = "system-pangolin.slice";
+                StateDirectory = "pangolin";
+                StateDirectoryMode = "0770";
+                StateDirectoryQuota = "2G";
+              };
+            };
+          };
+        }
+
+        (lib.mkIf (host.hasAspect den.aspects.services.backup) {
+          services.restic.backups.snowfall.paths = [
+            "/var/lib/pangolin-backup"
+          ];
+
+          systemd.services.restic-backups-snowfall = {
             requires = [ "pangolin-backup.service" ];
             after = [ "pangolin-backup.service" ];
           };
-          paths.pangolin-certificates = {
-            wantedBy = [ "multi-user.target" ];
-            pathConfig.PathChanged = "${config.services.pangolin.dataDir}/config/letsencrypt/acme.json";
-          };
-          services = {
-            pangolin-certificates = {
-              wantedBy = [ "multi-user.target" ];
-              unitConfig.ConditionPathExists = "${config.services.pangolin.dataDir}/config/letsencrypt/acme.json";
-              script = "install -m 640 ${config.services.pangolin.dataDir}/config/letsencrypt/acme.json /run/pangolin-certificates/acme.json";
-              serviceConfig = {
-                Type = "oneshot";
-                User = "traefik";
-                Group = "fossorial";
-                RuntimeDirectory = "pangolin-certificates";
-                RuntimeDirectoryMode = "0750";
-                RuntimeDirectoryPreserve = true;
-                Slice = "system-pangolin.slice";
-              };
-            };
-            gerbil = {
-              after = [ "dhcpcd.service" ];
-              serviceConfig = {
-                ExecStartPre = "-+${lib.getExe' pkgs.iproute2 "ip"} link delete wg0";
-                Slice = "system-pangolin.slice";
-              };
-            };
-            newt = {
-              # Pangolin issues these credentials when the first site is created.
-              unitConfig.ConditionFileNotEmpty = [
-                config.sops.secrets.newt_id.path
-                config.sops.secrets.newt_secret.path
-              ];
-              stopIfChanged = false;
-              serviceConfig.Slice = "system-pangolin.slice";
-            };
-            pangolin.serviceConfig = {
+
+          systemd.services.pangolin-backup = {
+            after = [ "pangolin.service" ];
+            path = [ pkgs.sqlite ];
+            script = ''
+              umask 077
+              rm -f /var/lib/pangolin-backup/db.sqlite.new
+              sqlite3 ${config.services.pangolin.dataDir}/config/db/db.sqlite ".timeout 30000" ".backup /var/lib/pangolin-backup/db.sqlite.new"
+              [ "$(sqlite3 /var/lib/pangolin-backup/db.sqlite.new 'PRAGMA integrity_check')" = ok ] || { echo "Pangolin's database is damaged. The last good copy stays." >&2; exit 1; }
+              mv /var/lib/pangolin-backup/db.sqlite.new /var/lib/pangolin-backup/db.sqlite
+            '';
+            serviceConfig = {
+              Type = "oneshot";
+              User = "pangolin";
+              StateDirectory = "pangolin-backup";
+              StateDirectoryMode = "0700";
+              Group = "fossorial";
               Slice = "system-pangolin.slice";
-              StateDirectory = "pangolin";
-              StateDirectoryMode = "0770";
-              StateDirectoryQuota = "2G";
-            };
-            pangolin-backup = {
-              after = [ "pangolin.service" ];
-              path = [ pkgs.sqlite ];
-              script = ''
-                umask 077
-                rm -f /var/lib/pangolin-backup/db.sqlite.new
-                sqlite3 ${config.services.pangolin.dataDir}/config/db/db.sqlite ".timeout 30000" ".backup /var/lib/pangolin-backup/db.sqlite.new"
-                [ "$(sqlite3 /var/lib/pangolin-backup/db.sqlite.new 'PRAGMA integrity_check')" = ok ] || { echo "Pangolin's database is damaged. The last good copy stays." >&2; exit 1; }
-                mv /var/lib/pangolin-backup/db.sqlite.new /var/lib/pangolin-backup/db.sqlite
-              '';
-              serviceConfig = {
-                Type = "oneshot";
-                User = "pangolin";
-                StateDirectory = "pangolin-backup";
-                StateDirectoryMode = "0700";
-                Group = "fossorial";
-                Slice = "system-pangolin.slice";
-              };
             };
           };
-        };
-      };
+        })
+      ];
   };
 }
