@@ -67,6 +67,7 @@
 
           networking = {
             hostName = "glacier";
+            nftables.enable = true;
             useDHCP = true;
           };
 
