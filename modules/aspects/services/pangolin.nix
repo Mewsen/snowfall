@@ -15,7 +15,6 @@
         ...
       }:
       let
-        cfg = config.snowfall.pangolin;
         inherit (lib) mkOption types;
         acme = "${config.services.pangolin.dataDir}/config/letsencrypt/acme.json";
         acmeCopy = "/run/pangolin-certificates/acme.json";
@@ -78,7 +77,7 @@
             pangolin = {
               enable = true;
               package = pkgs.fosrl-pangolin.override { edition = "enterprise"; };
-              inherit (cfg) baseDomain;
+              baseDomain = config.snowfall.pangolin.baseDomain;
               environmentFile = config.sops.templates."pangolin.env".path;
               openFirewall = true;
               settings = {
@@ -98,7 +97,7 @@
               };
             };
 
-            newt = lib.mkIf cfg.connector.enable {
+            newt = lib.mkIf config.snowfall.pangolin.connector.enable {
               enable = true;
               settings = {
                 disable-ssh = true;
@@ -109,12 +108,16 @@
                 private-resources = lib.mapAttrs (name: resource: {
                   inherit name;
                   mode = "host";
-                  destination = if resource.roles == [ ] then cfg.adminAddress else cfg.address;
+                  destination =
+                    if resource.roles == [ ] then
+                      config.snowfall.pangolin.adminAddress
+                    else
+                      config.snowfall.pangolin.address;
                   inherit (resource) alias roles;
                   tcp-ports = toString resource.port;
                   udp-ports = "";
                   disable-icmp = true;
-                }) cfg.privateResources;
+                }) config.snowfall.pangolin.privateResources;
                 public-resources = lib.mapAttrs (name: resource: {
                   inherit name;
                   protocol = "http";
@@ -133,22 +136,22 @@
                       };
                     }
                   ];
-                }) cfg.publicResources;
+                }) config.snowfall.pangolin.publicResources;
               };
             };
 
-            openssh.openFirewall = !cfg.connector.enable;
+            openssh.openFirewall = !config.snowfall.pangolin.connector.enable;
           };
 
           networking = {
             dhcpcd.denyInterfaces = [ "wg0" ];
             interfaces.lo.ipv4.addresses = [
               {
-                inherit (cfg) address;
+                address = config.snowfall.pangolin.address;
                 prefixLength = 32;
               }
               {
-                address = cfg.adminAddress;
+                address = config.snowfall.pangolin.adminAddress;
                 prefixLength = 32;
               }
             ];
@@ -186,7 +189,7 @@
                   Slice = "system-pangolin.slice";
                 };
               };
-              newt = lib.mkIf cfg.connector.enable {
+              newt = lib.mkIf config.snowfall.pangolin.connector.enable {
                 # Pangolin issues these credentials when the first site is created.
                 unitConfig.ConditionFileNotEmpty = [
                   config.sops.secrets.newt_id.path
