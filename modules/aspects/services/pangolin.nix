@@ -14,19 +14,6 @@
         pkgs,
         ...
       }:
-      let
-        acme = "${config.services.pangolin.dataDir}/config/letsencrypt/acme.json";
-        acmeCopy = "/run/pangolin-certificates/acme.json";
-        database = "${config.services.pangolin.dataDir}/config/db/db.sqlite";
-        plugins = pkgs.linkFarm "traefik-plugins" {
-          "plugins-local/src/github.com/fosrl/badger" = pkgs.fetchFromGitHub {
-            owner = "fosrl";
-            repo = "badger";
-            tag = "v1.8.0";
-            hash = "sha256-EOTti6Ais9RUnBVK35cysHPONR30oVR6fd3rDlYW1GI=";
-          };
-        };
-      in
       {
         snowfall.backup.paths = [ "/var/lib/pangolin-backup" ];
 
@@ -37,15 +24,9 @@
             environmentFile = config.sops.templates."pangolin.env".path;
             openFirewall = true;
             settings = {
-              acme.acme_json_path = acmeCopy;
+              acme.acme_json_path = "/run/pangolin-certificates/acme.json";
               app.log_failed_attempts = true;
               flags.disable_user_create_org = true;
-            };
-          };
-
-          traefik.staticConfigOptions = {
-            experimental = lib.mkForce {
-              localPlugins.badger.moduleName = "github.com/fosrl/badger";
             };
           };
 
@@ -81,6 +62,29 @@
           ];
         };
 
+        # Pin Badger for better reproducibility, else pangolin would download traefik at startup.
+        services.traefik.staticConfigOptions = {
+          experimental = lib.mkForce {
+            localPlugins.badger.moduleName = "github.com/fosrl/badger";
+          };
+        };
+        systemd.services.traefik = {
+          stopIfChanged = false;
+          serviceConfig = {
+            Slice = "system-pangolin.slice";
+            WorkingDirectory = lib.mkForce (
+              pkgs.linkFarm "traefik-plugins" {
+                "plugins-local/src/github.com/fosrl/badger" = pkgs.fetchFromGitHub {
+                  owner = "fosrl";
+                  repo = "badger";
+                  tag = "v1.8.0";
+                  hash = "sha256-EOTti6Ais9RUnBVK35cysHPONR30oVR6fd3rDlYW1GI=";
+                };
+              }
+            );
+          };
+        };
+
         systemd = {
           services.restic-backups-snowfall = lib.mkIf config.snowfall.backup.enable {
             requires = [ "pangolin-backup.service" ];
@@ -93,13 +97,13 @@
           };
           paths.pangolin-certificates = {
             wantedBy = [ "multi-user.target" ];
-            pathConfig.PathChanged = acme;
+            pathConfig.PathChanged = "${config.services.pangolin.dataDir}/config/letsencrypt/acme.json";
           };
           services = {
             pangolin-certificates = {
               wantedBy = [ "multi-user.target" ];
-              unitConfig.ConditionPathExists = acme;
-              script = "install -m 640 ${acme} ${acmeCopy}";
+              unitConfig.ConditionPathExists = "${config.services.pangolin.dataDir}/config/letsencrypt/acme.json";
+              script = "install -m 640 ${config.services.pangolin.dataDir}/config/letsencrypt/acme.json /run/pangolin-certificates/acme.json";
               serviceConfig = {
                 Type = "oneshot";
                 User = "traefik";
@@ -132,20 +136,13 @@
               StateDirectoryMode = "0770";
               StateDirectoryQuota = "2G";
             };
-            traefik = {
-              stopIfChanged = false;
-              serviceConfig = {
-                Slice = "system-pangolin.slice";
-                WorkingDirectory = lib.mkForce plugins;
-              };
-            };
             pangolin-backup = {
               after = [ "pangolin.service" ];
               path = [ pkgs.sqlite ];
               script = ''
                 umask 077
                 rm -f /var/lib/pangolin-backup/db.sqlite.new
-                sqlite3 ${database} ".timeout 30000" ".backup /var/lib/pangolin-backup/db.sqlite.new"
+                sqlite3 ${config.services.pangolin.dataDir}/config/db/db.sqlite ".timeout 30000" ".backup /var/lib/pangolin-backup/db.sqlite.new"
                 [ "$(sqlite3 /var/lib/pangolin-backup/db.sqlite.new 'PRAGMA integrity_check')" = ok ] || { echo "Pangolin's database is damaged. The last good copy stays." >&2; exit 1; }
                 mv /var/lib/pangolin-backup/db.sqlite.new /var/lib/pangolin-backup/db.sqlite
               '';
