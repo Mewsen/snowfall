@@ -4,6 +4,7 @@
     includes = with den.aspects; [
       # keep-sorted start
       apps.appimage
+      apps.ausweisapp
       apps.firefox
       apps.gaming
       apps.gnupg
