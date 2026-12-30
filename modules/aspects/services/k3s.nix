@@ -99,7 +99,37 @@
         }
 
         (lib.mkIf (host.hasAspect den.aspects.services.backup) {
-          services.restic.backups.snowfall.paths = [ "${k3sDataDir}/storage" ];
+          services.restic.backups.snowfall.paths = [
+            "/var/lib/k3s-backup/state.db"
+            "${k3sDataDir}/server/token"
+            "${k3sDataDir}/storage"
+          ];
+
+          systemd.services.restic-backups-snowfall = {
+            requires = [ "k3s-backup.service" ];
+            after = [ "k3s-backup.service" ];
+          };
+
+          systemd.services.k3s-backup = {
+            after = [ "k3s.service" ];
+            path = [ pkgs.sqlite ];
+            script = ''
+              umask 077
+              test -s ${k3sDataDir}/server/token
+              test -s ${k3sDataDir}/server/db/state.db
+              rm -f state.db.new
+              sqlite3 -readonly ${k3sDataDir}/server/db/state.db ".timeout 30000" ".backup state.db.new"
+              [ "$(sqlite3 -readonly state.db.new 'PRAGMA integrity_check')" = ok ] || { echo "SQLite integrity check failed. Keeping the last good export." >&2; exit 1; }
+              mv state.db.new state.db
+            '';
+            serviceConfig = {
+              Type = "oneshot";
+              StateDirectory = "k3s-backup";
+              StateDirectoryMode = "0700";
+              WorkingDirectory = "/var/lib/k3s-backup";
+              Slice = "system-backup.slice";
+            };
+          };
         })
       ];
   };
