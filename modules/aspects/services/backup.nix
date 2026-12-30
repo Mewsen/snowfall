@@ -22,7 +22,7 @@
           '';
 
           systemd.services.restic-backups-snowfall = {
-            wants = [ "pangolin-backup.service" ];
+            requires = [ "pangolin-backup.service" ];
             after = [ "pangolin-backup.service" ];
             path = [ pkgs.rclone ];
             environment.RESTIC_PROGRESS_FPS = "0.1";
