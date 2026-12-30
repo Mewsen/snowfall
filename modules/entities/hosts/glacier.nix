@@ -59,20 +59,8 @@
             users.mewsen.hashedPasswordFile = config.sops.secrets.password_hash.path;
           };
 
-          snowfall = {
-            backup.enable = true;
-
-            pangolin = {
-              baseDomain = "axi.lat";
-              address = "10.77.0.1";
-              connector.enable = true;
-              privateResources.ssh = {
-                alias = "glacier.axi.lat";
-                port = 22;
-                roles = [ "Member" ];
-              };
-            };
-          };
+          snowfall.backup.enable = true;
+          services.pangolin.baseDomain = "axi.lat";
 
           system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
 
