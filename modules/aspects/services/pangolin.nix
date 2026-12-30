@@ -131,7 +131,7 @@
 
         (lib.mkIf (host.hasAspect den.aspects.services.backup) {
           services.restic.backups.snowfall.paths = [
-            "/var/lib/pangolin-backup"
+            "/var/lib/pangolin-backup/db.sqlite"
           ];
 
           systemd.services.restic-backups-snowfall = {
@@ -144,17 +144,19 @@
             path = [ pkgs.sqlite ];
             script = ''
               umask 077
-              rm -f /var/lib/pangolin-backup/db.sqlite.new
-              sqlite3 ${config.services.pangolin.dataDir}/config/db/db.sqlite ".timeout 30000" ".backup /var/lib/pangolin-backup/db.sqlite.new"
-              [ "$(sqlite3 /var/lib/pangolin-backup/db.sqlite.new 'PRAGMA integrity_check')" = ok ] || { echo "Pangolin's database is damaged. The last good copy stays." >&2; exit 1; }
-              mv /var/lib/pangolin-backup/db.sqlite.new /var/lib/pangolin-backup/db.sqlite
+              test -s ${config.services.pangolin.dataDir}/config/db/db.sqlite
+              rm -f db.sqlite.new
+              sqlite3 -readonly ${config.services.pangolin.dataDir}/config/db/db.sqlite ".timeout 30000" ".backup db.sqlite.new"
+              [ "$(sqlite3 -readonly db.sqlite.new 'PRAGMA integrity_check')" = ok ] || { echo "SQLite integrity check failed. Keeping the last good export." >&2; exit 1; }
+              mv db.sqlite.new db.sqlite
             '';
             serviceConfig = {
               Type = "oneshot";
               User = "pangolin";
+              Group = "fossorial";
               StateDirectory = "pangolin-backup";
               StateDirectoryMode = "0700";
-              Group = "fossorial";
+              WorkingDirectory = "/var/lib/pangolin-backup";
               Slice = "system-pangolin.slice";
             };
           };
