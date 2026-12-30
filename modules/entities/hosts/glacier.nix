@@ -65,11 +65,11 @@
             pangolin = {
               baseDomain = "axi.lat";
               address = "10.77.0.1";
-              adminAddress = "10.77.0.2";
               connector.enable = true;
               privateResources.ssh = {
                 alias = "glacier.axi.lat";
                 port = 22;
+                roles = [ "Member" ];
               };
             };
           };

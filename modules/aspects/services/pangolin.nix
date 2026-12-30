@@ -32,7 +32,6 @@
         options.snowfall.pangolin = {
           baseDomain = mkOption { type = types.str; };
           address = mkOption { type = types.str; };
-          adminAddress = mkOption { type = types.str; };
           connector = {
             enable = lib.mkEnableOption "the connector for private resources on this host";
           };
@@ -108,11 +107,7 @@
                 private-resources = lib.mapAttrs (name: resource: {
                   inherit name;
                   mode = "host";
-                  destination =
-                    if resource.roles == [ ] then
-                      config.snowfall.pangolin.adminAddress
-                    else
-                      config.snowfall.pangolin.address;
+                  destination = config.snowfall.pangolin.address;
                   inherit (resource) alias roles;
                   tcp-ports = toString resource.port;
                   udp-ports = "";
@@ -148,10 +143,6 @@
             interfaces.lo.ipv4.addresses = [
               {
                 address = config.snowfall.pangolin.address;
-                prefixLength = 32;
-              }
-              {
-                address = config.snowfall.pangolin.adminAddress;
                 prefixLength = 32;
               }
             ];

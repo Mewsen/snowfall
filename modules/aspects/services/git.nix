@@ -1,7 +1,7 @@
 { den, ... }:
 {
   den.aspects.services.git = {
-    includes = with den.aspects; [ services.pangolin ];
+    includes = with den.aspects; [ services.sshd services.backup ];
 
     nixos =
       {
@@ -23,12 +23,6 @@
         };
       in
       {
-        snowfall.pangolin.privateResources.git = {
-          alias = "git.axi.lat";
-          port = 22;
-          roles = [ "Member" ];
-        };
-
         users.groups.git = { };
         users.users.git = {
           isSystemUser = true;
