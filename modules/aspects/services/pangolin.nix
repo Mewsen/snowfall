@@ -158,6 +158,10 @@
           };
 
           systemd = {
+            services.restic-backups-snowfall = lib.mkIf config.snowfall.backup.enable {
+              requires = [ "pangolin-backup.service" ];
+              after = [ "pangolin-backup.service" ];
+            };
             tmpfiles.settings.pangolin-backup."/var/lib/pangolin-backup".d = {
               user = "pangolin";
               group = "fossorial";

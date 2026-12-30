@@ -33,8 +33,6 @@
           };
 
           systemd.services.restic-backups-snowfall = {
-            requires = [ "pangolin-backup.service" ];
-            after = [ "pangolin-backup.service" ];
             environment.RESTIC_PROGRESS_FPS = "0.1";
             serviceConfig.Slice = "system-backup.slice";
           };
