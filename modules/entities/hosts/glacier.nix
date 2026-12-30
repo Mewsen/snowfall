@@ -54,7 +54,10 @@
             };
           };
 
-          users.users.mewsen.hashedPasswordFile = config.sops.secrets.password_hash.path;
+          users = {
+            mutableUsers = false;
+            users.mewsen.hashedPasswordFile = config.sops.secrets.password_hash.path;
+          };
 
           snowfall = {
             backup.enable = true;
