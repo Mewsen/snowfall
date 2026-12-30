@@ -40,6 +40,62 @@
             -o "sftp.args=-F '$tmp/ssh_config'" restore latest --target="$1" --verify
         '';
       };
+      glacier-restore = pkgs.writeShellApplication {
+        name = "glacier-restore";
+        runtimeInputs = with pkgs; [
+          openssh
+          rsync
+          sqlite
+        ];
+        text = ''
+          [[ $# == 2 && $1 == mewsen@?* && -n $2 ]] ||
+            { echo "Usage: nix run .#glacier-restore -- mewsen@ADDRESS BACKUP" >&2; exit 1; }
+          cd -- "$2/var/lib"
+          paths=(git/shared rancher/k3s/storage rancher/k3s/server/token pangolin-backup/db.sqlite k3s-backup/state.db)
+          for path in "''${paths[@]}"; do
+            [[ ! -L $path ]] || { echo "Unexpected symlink at $path" >&2; exit 1; }
+          done
+          [[ -d git/shared && -d rancher/k3s/storage && -s rancher/k3s/server/token ]] ||
+            { echo "Incomplete Glacier backup" >&2; exit 1; }
+          for db in pangolin-backup/db.sqlite k3s-backup/state.db; do
+            [[ -s $db && $(sqlite3 -readonly "$db" 'PRAGMA integrity_check') == ok ]] ||
+              { echo "Missing or damaged $db" >&2; exit 1; }
+          done
+
+          read -rp "Replace application data on $1? Type the SSH target to confirm: " reply
+          [[ $reply == "$1" ]] || exit 1
+          tmp=$(ssh -o StrictHostKeyChecking=yes "$1" 'test "$(hostname)" = glacier && mktemp -d /var/tmp/glacier.XXXXXXXXXX')
+          [[ $tmp =~ ^/var/tmp/glacier\.[a-zA-Z0-9]{10}$ ]] || exit 1
+          trap 'ssh "$1" "rm -rf -- $tmp"' EXIT
+          rsync -aHR "''${paths[@]}" "$1:$tmp/"
+
+          ssh -T "$1" "cat > $tmp/restore" <<'EOF'
+            k3s=/var/lib/rancher/k3s
+            for dir in /var/lib/git/shared $k3s/storage; do
+              [[ -d $dir && -z $(ls -A "$dir") ]] || { echo "Expected empty $dir" >&2; exit 1; }
+            done
+
+            systemctl stop restic-backups-snowfall.timer
+            systemctl stop restic-backups-snowfall.service pangolin-backup k3s-backup
+            systemctl stop newt pangolin k3s
+            k3s-killall.sh
+
+            old=$(mktemp -d /var/lib/glacier-before-restore.XXXXXXXXXX)
+            echo "Previous state saved in $old"
+            mv /var/lib/pangolin/config/db/db.sqlite* $k3s/server $k3s/agent $old/
+            install -d -m 700 $k3s/server $k3s/server/db
+            rsync -aH --chown=git:git git/shared/ /var/lib/git/shared/
+            install -m 600 -o pangolin -g fossorial pangolin-backup/db.sqlite /var/lib/pangolin/config/db/db.sqlite
+            install -m 600 k3s-backup/state.db $k3s/server/db/state.db
+            install -m 600 rancher/k3s/server/token $k3s/server/token
+            rsync -aH --chown=root:root rancher/k3s/storage/ $k3s/storage/
+
+            systemctl start k3s pangolin newt
+            systemctl start restic-backups-snowfall.timer
+          EOF
+          ssh -t "$1" "cd $tmp && sudo bash -e restore"
+        '';
+      };
       glacier-enroll = pkgs.writeShellApplication {
         name = "glacier-enroll";
         runtimeInputs = with pkgs; [
