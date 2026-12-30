@@ -1,9 +1,8 @@
 { den, ... }:
 {
-  den.aspects.services.pangolin = {
+  den.aspects.services.pangolin = { host, ... }: {
     includes = with den.aspects; [
       core.unfree
-      services.backup
       services.sshd
     ];
 
@@ -15,7 +14,7 @@
         ...
       }:
       {
-        services.restic.backups.snowfall = lib.mkIf config.snowfall.backup.enable {
+        services.restic.backups.snowfall = lib.mkIf (host.hasAspect den.aspects.services.backup) {
           paths = [ "/var/lib/pangolin-backup" ];
         };
 
@@ -88,7 +87,7 @@
         };
 
         systemd = {
-          services.restic-backups-snowfall = lib.mkIf config.snowfall.backup.enable {
+          services.restic-backups-snowfall = lib.mkIf (host.hasAspect den.aspects.services.backup) {
             requires = [ "pangolin-backup.service" ];
             after = [ "pangolin-backup.service" ];
           };

@@ -59,7 +59,6 @@
             users.mewsen.hashedPasswordFile = config.sops.secrets.password_hash.path;
           };
 
-          snowfall.backup.enable = true;
           services.pangolin.baseDomain = "axi.lat";
 
           system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
