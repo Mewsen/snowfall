@@ -8,6 +8,7 @@
         inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.chatgpt
         # keep-sorted start
         btop
+        bubblewrap
         chromium
         electrum
         hyfetch
