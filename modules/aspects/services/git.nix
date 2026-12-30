@@ -1,7 +1,10 @@
 { den, ... }:
 {
   den.aspects.services.git = {
-    includes = with den.aspects; [ services.sshd services.backup ];
+    includes = with den.aspects; [
+      services.sshd
+      services.backup
+    ];
 
     nixos =
       {
@@ -58,7 +61,9 @@
           };
         };
 
-        snowfall.backup.paths = [ "/var/lib/git/shared" ];
+        services.restic.backups.snowfall = lib.mkIf config.snowfall.backup.enable {
+          paths = [ "/var/lib/git/shared" ];
+        };
 
       };
   };

@@ -1,6 +1,11 @@
 {
   den.aspects.services.k3s.nixos =
-    { pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       remove = ''
         iptables -t mangle -D PREROUTING ! -i cni0 -d 10.42.0.0/15 -j DROP 2>/dev/null || true
@@ -77,7 +82,9 @@
         };
       };
 
-      snowfall.backup.paths = [ "/var/lib/rancher/k3s/storage" ];
+      services.restic.backups.snowfall = lib.mkIf config.snowfall.backup.enable {
+        paths = [ "/var/lib/rancher/k3s/storage" ];
+      };
 
     };
 }

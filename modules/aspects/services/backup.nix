@@ -7,14 +7,7 @@
         ...
       }:
       {
-        options.snowfall.backup = {
-          enable = lib.mkEnableOption "daily encrypted Restic backups";
-
-          paths = lib.mkOption {
-            type = lib.types.listOf lib.types.str;
-            default = [ ];
-          };
-        };
+        options.snowfall.backup.enable = lib.mkEnableOption "daily encrypted Restic backups";
 
         config = lib.mkIf config.snowfall.backup.enable {
           programs.ssh.extraConfig = ''
@@ -38,7 +31,6 @@
           };
 
           services.restic.backups.snowfall = {
-            paths = config.snowfall.backup.paths;
             passwordFile = config.sops.secrets.restic_password.path;
             repository = "sftp:storagebox:restic";
             initialize = true;

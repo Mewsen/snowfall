@@ -15,7 +15,9 @@
         ...
       }:
       {
-        snowfall.backup.paths = [ "/var/lib/pangolin-backup" ];
+        services.restic.backups.snowfall = lib.mkIf config.snowfall.backup.enable {
+          paths = [ "/var/lib/pangolin-backup" ];
+        };
 
         services = {
           pangolin = {
