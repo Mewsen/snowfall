@@ -1,7 +1,16 @@
 {
-  den.aspects.disk.btrfs-subvolumes.nixos.systemd.tmpfiles.rules = [
-    "v /home/mewsen/.cache :0700 mewsen users"
-    "d /home/mewsen/.local :0755 mewsen users"
-    "d /home/mewsen/.local/share :0755 mewsen users"
-  ];
+  den.aspects.disk.btrfs-subvolumes.provides.to-users = { user, ... }: {
+    provides.to-hosts.nixos =
+      { config, ... }:
+      let
+        account = config.users.users.${user.userName};
+      in
+      {
+        systemd.tmpfiles.rules = [
+          "v ${account.home}/.cache :0700 ${account.name} ${account.group}"
+          "d ${account.home}/.local :0755 ${account.name} ${account.group}"
+          "d ${account.home}/.local/share :0755 ${account.name} ${account.group}"
+        ];
+      };
+  };
 }
