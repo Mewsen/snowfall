@@ -143,7 +143,6 @@
             after = [ "pangolin.service" ];
             path = [ pkgs.sqlite ];
             script = ''
-              umask 077
               test -s ${config.services.pangolin.dataDir}/config/db/db.sqlite
               rm -f db.sqlite.new
               sqlite3 -readonly ${config.services.pangolin.dataDir}/config/db/db.sqlite ".timeout 30000" ".backup db.sqlite.new"
@@ -156,6 +155,12 @@
               Group = "fossorial";
               StateDirectory = "pangolin-backup";
               StateDirectoryMode = "0700";
+              UMask = "0077";
+              ProtectSystem = "strict";
+              ProtectHome = true;
+              PrivateNetwork = true;
+              PrivateTmp = true;
+              NoNewPrivileges = true;
               WorkingDirectory = "/var/lib/pangolin-backup";
               Slice = "system-pangolin.slice";
             };

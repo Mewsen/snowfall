@@ -114,7 +114,6 @@
             after = [ "k3s.service" ];
             path = [ pkgs.sqlite ];
             script = ''
-              umask 077
               test -s ${k3sDataDir}/server/token
               test -s ${k3sDataDir}/server/db/state.db
               rm -f state.db.new
@@ -126,6 +125,12 @@
               Type = "oneshot";
               StateDirectory = "k3s-backup";
               StateDirectoryMode = "0700";
+              UMask = "0077";
+              ProtectSystem = "strict";
+              ProtectHome = true;
+              PrivateNetwork = true;
+              PrivateTmp = true;
+              NoNewPrivileges = true;
               WorkingDirectory = "/var/lib/k3s-backup";
               Slice = "system-backup.slice";
             };
