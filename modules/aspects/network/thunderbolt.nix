@@ -1,19 +1,17 @@
-{ den, ... }:
 let
-  mkLink =
-    {
-      name,
-      vendor,
-      address,
-    }:
-    {
-      includes = [ den.aspects.network.thunderbolt ];
-
-      nixos = {
+  link =
+    name: vendor: address:
+    { config, lib, ... }:
+    lib.mkMerge [
+      {
+        services.hardware.bolt.enable = true;
         services.udev.extraRules = ''
           ACTION=="add", SUBSYSTEM=="net", KERNEL=="thunderbolt*", ATTRS{vendor_name}=="${vendor}", NAME="${name}"
         '';
+      }
 
+      (lib.mkIf config.networking.networkmanager.enable {
+        networking.networkmanager.settings.main.no-auto-default = "interface-name:tb-*";
         networking.networkmanager.ensureProfiles.profiles.${name} = {
           connection = {
             id = name;
@@ -27,32 +25,13 @@ let
           };
           ipv6.method = "link-local";
         };
-      };
-    };
+      })
+    ];
 in
 {
   den.aspects.network.thunderbolt = {
-    nixos = {
-      services.hardware.bolt.enable = true;
-      networking.networkmanager.settings.main.no-auto-default = "interface-name:tb-*";
-    };
-
-    to-mac = mkLink {
-      name = "tb-mac";
-      vendor = "Apple Inc.";
-      address = "10.255.255.1";
-    };
-
-    to-laptop = mkLink {
-      name = "tb-laptop";
-      vendor = "Linux";
-      address = "10.255.254.1";
-    };
-
-    to-desktop = mkLink {
-      name = "tb-desktop";
-      vendor = "Linux";
-      address = "10.255.254.2";
-    };
+    to-mac.nixos = link "tb-mac" "Apple Inc." "10.255.255.1";
+    to-laptop.nixos = link "tb-laptop" "Linux" "10.255.254.1";
+    to-desktop.nixos = link "tb-desktop" "Linux" "10.255.254.2";
   };
 }

@@ -7,10 +7,15 @@
       (
         { user, ... }:
         {
-          provides.to-hosts.nixos.virtualisation.vmVariant = {
-            services.displayManager.autoLogin.user = user.userName;
-            services.getty.autologinUser = user.userName;
-          };
+          provides.to-hosts.nixos.virtualisation.vmVariant =
+            { config, lib, ... }:
+            lib.mkMerge [
+              { services.getty.autologinUser = user.userName; }
+
+              (lib.mkIf config.services.graphical-desktop.enable {
+                services.displayManager.autoLogin.user = user.userName;
+              })
+            ];
         }
       )
     ];

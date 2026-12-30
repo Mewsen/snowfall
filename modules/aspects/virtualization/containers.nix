@@ -31,8 +31,8 @@
         let
           account = config.users.users.${user.userName};
         in
-        {
-          systemd.tmpfiles.rules = lib.optionals (host.hasAspect den.aspects.disk.btrfs-subvolumes) [
+        lib.mkIf (host.hasAspect den.aspects.disk.btrfs-subvolumes) {
+          systemd.tmpfiles.rules = [
             "v ${account.home}/.local/share/containers :0700 ${account.name} ${account.group}"
           ];
         };

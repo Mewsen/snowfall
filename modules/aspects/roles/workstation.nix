@@ -1,6 +1,6 @@
 { den, lib, ... }:
 {
-  den.aspects.roles.workstation = {
+  den.aspects.roles.workstation = { host, ... }: {
     includes = with den.aspects; [
       # keep-sorted start
       apps.appimage
@@ -47,15 +47,26 @@
       };
       zramSwap.enable = true;
 
-      virtualisation.vmVariant = {
-        disko.enableConfig = lib.mkForce false;
-        services.btrfs.autoScrub.enable = lib.mkForce false;
-        services.snapper.configs = lib.mkForce { };
-        virtualisation = {
-          cores = 4;
-          memorySize = 4096;
-        };
-      };
+      virtualisation.vmVariant = lib.mkMerge [
+        {
+          virtualisation = {
+            cores = 4;
+            memorySize = 4096;
+          };
+        }
+
+        (lib.mkIf (host.hasAspect den.aspects.disk.disko) {
+          disko.enableConfig = lib.mkForce false;
+        })
+
+        (lib.mkIf (host.hasAspect den.aspects.disk.btrfs-scrub) {
+          services.btrfs.autoScrub.enable = lib.mkForce false;
+        })
+
+        (lib.mkIf (host.hasAspect den.aspects.disk.btrfs-snapshots) {
+          services.snapper.configs = lib.mkForce { };
+        })
+      ];
     };
   };
 }

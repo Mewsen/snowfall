@@ -1,32 +1,44 @@
+{ den, lib, ... }:
 {
   den.aspects.apps.vr = {
-    server.nixos =
-      { config, ... }:
-      {
-        programs.steam.remotePlay.openFirewall = true;
+    server = { host, ... }: {
+      nixos =
+        { config, ... }:
+        lib.mkMerge [
+          {
+            services.wivrn = {
+              steam.enable = config.programs.steam.enable;
+              enable = true;
+              openFirewall = true;
+            };
+          }
 
-        services.wivrn = {
-          enable = true;
-          openFirewall = true;
-          steam = {
-            inherit (config.programs.steam) enable package;
-            importOXRRuntimes = config.programs.steam.enable;
-          };
-        };
-      };
-
-    server.provides.to-users.homeManager =
-      { pkgs, ... }:
-      {
-        home.packages = [
-          pkgs.wayvr
-          pkgs.xrizer
+          (lib.mkIf (host.hasAspect den.aspects.apps.steam) {
+            programs.steam.remotePlay.openFirewall = true;
+            services.wivrn.steam = {
+              inherit (config.programs.steam) package;
+              importOXRRuntimes = config.programs.steam.enable;
+            };
+          })
         ];
 
-        systemd.user.tmpfiles.rules = [
-          "L %h/.local/share/Steam/steamrt32/steam-runtime - - - - ../steamapps/common/LegacySteamRuntime/steam-runtime"
+      provides.to-users.homeManager =
+        { pkgs, ... }:
+        lib.mkMerge [
+          {
+            home.packages = [
+              pkgs.wayvr
+              pkgs.xrizer
+            ];
+          }
+
+          (lib.mkIf (host.hasAspect den.aspects.apps.steam) {
+            systemd.user.tmpfiles.rules = [
+              "L %h/.local/share/Steam/steamrt32/steam-runtime - - - - ../steamapps/common/LegacySteamRuntime/steam-runtime"
+            ];
+          })
         ];
-      };
+    };
 
     client.homeManager =
       {
