@@ -15,6 +15,25 @@
       }:
       lib.mkMerge [
         {
+          sops = {
+            secrets = {
+              server_secret = { };
+              newt_id = { };
+              newt_secret = { };
+            };
+            templates."pangolin.env" = {
+              content = "SERVER_SECRET=${config.sops.placeholder.server_secret}\n";
+              restartUnits = [ "pangolin.service" ];
+            };
+            templates."newt.env" = {
+              content = ''
+                NEWT_ID=${config.sops.placeholder.newt_id}
+                NEWT_SECRET=${config.sops.placeholder.newt_secret}
+              '';
+              restartUnits = [ "newt.service" ];
+            };
+          };
+
           services = {
             pangolin = {
               enable = true;

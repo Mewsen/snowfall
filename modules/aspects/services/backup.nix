@@ -7,6 +7,11 @@
         ...
       }:
       {
+        sops.secrets = {
+          restic_password = { };
+          storagebox_key = { };
+        };
+
         programs.ssh.extraConfig = ''
           Host storagebox
             HostName u762914-sub1.your-storagebox.de

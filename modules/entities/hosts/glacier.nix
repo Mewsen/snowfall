@@ -32,25 +32,7 @@
                 ../../../secrets.yaml;
             age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
             gnupg.sshKeyPaths = [ ];
-            secrets = {
-              password_hash.neededForUsers = true;
-              restic_password = { };
-              storagebox_key = { };
-              server_secret = { };
-              newt_id = { };
-              newt_secret = { };
-            };
-            templates."pangolin.env" = {
-              content = "SERVER_SECRET=${config.sops.placeholder.server_secret}\n";
-              restartUnits = [ "pangolin.service" ];
-            };
-            templates."newt.env" = {
-              content = ''
-                NEWT_ID=${config.sops.placeholder.newt_id}
-                NEWT_SECRET=${config.sops.placeholder.newt_secret}
-              '';
-              restartUnits = [ "newt.service" ];
-            };
+            secrets.password_hash.neededForUsers = true;
           };
 
           users = {
